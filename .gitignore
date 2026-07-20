@@ -1,0 +1,16 @@
+# Data (large, licensed — don't commit)
+data/raw/*.csv
+data/processed/*.parquet
+
+# Models (large binary files)
+models/*.joblib
+models/*.pkl
+
+# Python
+venv/
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+
+# OS
+.DS_Store
