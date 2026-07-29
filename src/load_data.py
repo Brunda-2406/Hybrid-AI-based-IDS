@@ -6,6 +6,43 @@ import pandas as pd
 from config import RAW_DATA_DIR, RAW_FILES, TARGET_COLUMN
 
 
+def check_column_consistency(frames: dict) -> None:
+    """Compare column sets across all loaded files and report differences.
+
+    pd.concat silently fills missing columns with NaN when column sets
+    don't match across files — which would show up downstream as
+    unexplained "missing values" with no obvious cause. Checking
+    explicitly here catches that before it's mistaken for a data quality
+    issue elsewhere in the pipeline.
+    """
+    all_columns = {fname: set(df.columns) for fname, df in frames.items()}
+    reference_file, reference_cols = next(iter(all_columns.items()))
+
+    mismatches_found = False
+    for fname, cols in all_columns.items():
+        if cols != reference_cols:
+            mismatches_found = True
+            missing = reference_cols - cols
+            extra = cols - reference_cols
+            print(f"  Column mismatch in {fname} (vs {reference_file}):")
+            if missing:
+                print(f"    Missing: {sorted(missing)}")
+            if extra:
+                print(f"    Extra: {sorted(extra)}")
+
+    if not mismatches_found:
+        print(f"  All {len(frames)} files have identical column sets ({len(reference_cols)} columns) — safe to concatenate.")
+    else:
+        print(
+            "  WARNING: mismatched columns will be filled with NaN after "
+            "concatenation, not dropped. Check whether this is expected "
+            "(e.g. a genuinely different feature set for that day) before "
+            "proceeding — otherwise these NaNs get silently removed in "
+            "the dropna() cleaning step and you lose more rows than "
+            "expected without knowing why."
+        )
+
+
 def load_raw_csvs(filenames=None) -> pd.DataFrame:
     """Load one or more raw CIC-IDS2017 CSVs and concatenate them.
 
@@ -14,7 +51,7 @@ def load_raw_csvs(filenames=None) -> pd.DataFrame:
     doesn't have to think about it.
     """
     filenames = filenames or RAW_FILES
-    frames = []
+    frames = {}
 
     for fname in filenames:
         path = RAW_DATA_DIR / fname
@@ -25,11 +62,16 @@ def load_raw_csvs(filenames=None) -> pd.DataFrame:
             )
         df = pd.read_csv(path, encoding="latin1", low_memory=False)
         df.columns = df.columns.str.strip()  # fixes " Label" -> "Label"
-        df["source_file"] = fname
-        frames.append(df)
+        frames[fname] = df
         print(f"Loaded {fname}: {df.shape[0]:,} rows, {df.shape[1]} columns")
 
-    combined = pd.concat(frames, ignore_index=True)
+    print("\n--- Column consistency check ---")
+    check_column_consistency(frames)
+
+    for fname, df in frames.items():
+        df["source_file"] = fname
+
+    combined = pd.concat(frames.values(), ignore_index=True)
     print(f"\nCombined dataset: {combined.shape[0]:,} rows, {combined.shape[1]} columns")
     return combined
 
