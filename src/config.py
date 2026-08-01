@@ -63,6 +63,14 @@ CATEGORY_KEYWORDS = [
     ("benign", "BENIGN"),
 ]
 
+# Encoded label (int) -> category name. This matches LabelEncoder's output
+# in preprocess_multiclass.py, which sorts classes alphabetically — do not
+# reorder this list without re-checking against a fresh encoder run.
+CATEGORY_LABELS = [
+    "BENIGN", "Botnet", "Brute Force", "DDoS",
+    "DoS", "Infiltration", "PortScan", "Web Attack",
+]
+
 # --- ML settings ---------------------------------------------------------
 RANDOM_SEED = 42
 TEST_SIZE = 0.2
