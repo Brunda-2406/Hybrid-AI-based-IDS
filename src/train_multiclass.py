@@ -3,17 +3,18 @@ Stratified k-fold multi-class training pipeline (Phase 2a, Sub-task 2).
 
 Trains RF + XGBoost using 5-fold stratified cross-validation. Resampling
 (SMOTETomek) is applied INSIDE each training fold only — never on the full
-dataset before splitting — so synthetic points never leak information
-about a validation fold into training. See docs/phase2a_task_brief.md,
-decision #3.
+dataset before splitting. See docs/phase2a_task_brief.md, decision #3.
+
+Uses config.NO_OVERSAMPLE_CLASSES by default (currently: Botnet) — this is
+an evidence-based refinement from the Phase 2a before/after comparison,
+not a default guess. See docs/phase2a_results_log.md for the numbers that
+justified it.
 
 Run standalone: python src/train_multiclass.py
 
-NOTE ON RUNTIME: the full dataset is ~2.5M rows. Training RF + XGBoost
-across 5 folds is not fast — budget real time for a full run (potentially
-20-40+ minutes depending on your machine) rather than running it right
-before a deadline. Use `quick_test()` first to confirm the pipeline runs
-end-to-end on a small sample before committing to the full run.
+NOTE ON RUNTIME: the full dataset is ~2.5M rows. Use quick_test() first to
+confirm the pipeline runs end-to-end on a small sample before committing
+to the full run (~15-20 min expected based on prior runs).
 """
 import time
 
@@ -28,6 +29,7 @@ from xgboost import XGBClassifier
 from config import (
     CATEGORY_LABELS,
     MODELS_DIR,
+    NO_OVERSAMPLE_CLASSES,
     PROCESSED_MULTICLASS_FILE,
     RANDOM_SEED,
     REPORTS_DIR,
@@ -40,35 +42,24 @@ N_SPLITS = 5
 
 def load_multiclass_data(sample_frac: float = None, min_samples_per_class: int = 10):
     """Load the multi-class dataset. sample_frac lets you work with a
-    smaller random sample for fast iteration (e.g. 0.05 = 5% of rows) —
-    use this while testing the pipeline, not for real results.
-
-    min_samples_per_class guarantees rare classes (Infiltration!) don't
-    get sampled down to 0-1 rows, which would silently defeat the purpose
-    of a sanity check — a class with 1 sample can't meaningfully exercise
-    either the resampling logic or stratified k-fold. Each class keeps at
-    least this many rows (or all of its rows, if it has fewer to begin
-    with) regardless of sample_frac.
-    """
+    smaller random sample for fast iteration. min_samples_per_class
+    guarantees rare classes (Infiltration!) don't get sampled down to
+    0-1 rows, which would defeat the purpose of a sanity check."""
     if not PROCESSED_MULTICLASS_FILE.exists():
         raise FileNotFoundError(
-            f"{PROCESSED_MULTICLASS_FILE} not found — run "
-            f"preprocess_multiclass.py first."
+            f"{PROCESSED_MULTICLASS_FILE} not found — run preprocess_multiclass.py first."
         )
     df = pd.read_parquet(PROCESSED_MULTICLASS_FILE)
 
     if sample_frac is not None:
-        # NOTE: deliberately NOT using groupby(...).apply(lambda g: g.sample(...))
-        # here — in some pandas versions that silently drops the grouping
-        # column from the reassembled result, which would then make
-        # TARGET_COLUMN disappear entirely. Explicit loop + concat avoids
-        # that ambiguity.
+        # Explicit loop + concat, not groupby(...).apply(...) — that
+        # silently dropped the grouping column in some pandas versions
+        # when tested during development.
         sampled_groups = []
         for cls, group in df.groupby(TARGET_COLUMN):
             n = max(int(round(len(group) * sample_frac)), min(min_samples_per_class, len(group)))
             sampled_groups.append(group.sample(n=n, random_state=RANDOM_SEED))
         df = pd.concat(sampled_groups, ignore_index=True)
-
         print(f"Using ~{sample_frac:.0%} sample for quick testing (min {min_samples_per_class}/class): {len(df):,} rows")
         print(df[TARGET_COLUMN].value_counts().sort_index())
 
@@ -79,31 +70,29 @@ def load_multiclass_data(sample_frac: float = None, min_samples_per_class: int =
 
 def build_models():
     rf = RandomForestClassifier(
-        n_estimators=100,
-        random_state=RANDOM_SEED,
-        n_jobs=-1,
-        class_weight="balanced",
+        n_estimators=100, random_state=RANDOM_SEED, n_jobs=-1, class_weight="balanced"
     )
     xgb = XGBClassifier(
-        n_estimators=200,
-        max_depth=6,
-        learning_rate=0.1,
-        random_state=RANDOM_SEED,
-        eval_metric="mlogloss",  # multi-class log loss, not binary "logloss"
-        n_jobs=-1,
+        n_estimators=200, max_depth=6, learning_rate=0.1,
+        random_state=RANDOM_SEED, eval_metric="mlogloss", n_jobs=-1,
     )
     return {"RandomForest": rf, "XGBoost": xgb}
 
 
-def run_kfold_training(X, y, use_resampling: bool = True, resample_method: str = "smotetomek", n_splits: int = N_SPLITS):
+def run_kfold_training(
+    X, y,
+    use_resampling: bool = True,
+    resample_method: str = "smotetomek",
+    n_splits: int = N_SPLITS,
+    exclude_from_oversampling: list = None,
+):
     """Run stratified k-fold CV, optionally with resampling inside each
-    training fold. Returns per-(fold, model, class) metrics plus summed
-    confusion matrices across folds.
+    training fold. exclude_from_oversampling defaults to
+    config.NO_OVERSAMPLE_CLASSES (Botnet) when not explicitly overridden
+    — pass an empty list to disable the exclusion for comparison runs."""
+    if exclude_from_oversampling is None:
+        exclude_from_oversampling = NO_OVERSAMPLE_CLASSES
 
-    This function is intentionally reusable with use_resampling=False —
-    Sub-task 3 (evaluate_multiclass.py) calls it that way to build the
-    before/after SMOTE comparison, rather than duplicating this loop.
-    """
     skf = StratifiedKFold(n_splits=n_splits, shuffle=True, random_state=RANDOM_SEED)
     class_labels = sorted(y.unique())
 
@@ -119,7 +108,10 @@ def run_kfold_training(X, y, use_resampling: bool = True, resample_method: str =
         y_train, y_val = y.iloc[train_idx], y.iloc[val_idx]
 
         if use_resampling:
-            X_train_fit, y_train_fit = apply_resampling(X_train, y_train, method=resample_method)
+            X_train_fit, y_train_fit = apply_resampling(
+                X_train, y_train, method=resample_method,
+                exclude_from_oversampling=exclude_from_oversampling,
+            )
         else:
             X_train_fit, y_train_fit = X_train, y_train
 
@@ -156,37 +148,32 @@ def run_kfold_training(X, y, use_resampling: bool = True, resample_method: str =
 
 
 def quick_test():
-    """Fast sanity check on a small sample — run this BEFORE committing to
-    a full run, to catch bugs without waiting 30+ minutes to find them."""
     print("### QUICK TEST — 2% sample, confirming the pipeline runs end-to-end ###\n")
     X, y = load_multiclass_data(sample_frac=0.02)
-    results_df, confusion_matrices, class_labels = run_kfold_training(
-        X, y, use_resampling=True, n_splits=3  # fewer folds too, just for speed
-    )
+    results_df, confusion_matrices, class_labels = run_kfold_training(X, y, use_resampling=True, n_splits=3)
     print("\nQuick test completed without errors.")
     print(results_df.groupby(["model", "class_name"])[["precision", "recall", "f1"]].mean())
     return results_df
 
 
 def run():
-    """Full run — the real Sub-task 2 deliverable. Use quick_test() first
-    to validate the pipeline before running this."""
     X, y = load_multiclass_data()
     print(f"Loaded {X.shape[0]:,} rows, {X.shape[1]} features, {y.nunique()} classes")
+    print(f"Excluded from oversampling: {[CATEGORY_LABELS[c] for c in NO_OVERSAMPLE_CLASSES]} (evidence-based, see docs/phase2a_results_log.md)")
 
     results_df, confusion_matrices, class_labels = run_kfold_training(X, y, use_resampling=True)
 
-    results_path = REPORTS_DIR / "fold_results_smote.csv"
+    results_path = REPORTS_DIR / "fold_results_smote_refined.csv"
     results_df.to_csv(results_path, index=False)
     print(f"\nSaved fold-level results to {results_path}")
 
     joblib.dump(
         {"confusion_matrices": confusion_matrices, "class_labels": class_labels},
-        MODELS_DIR / "multiclass_smote_confusion_matrices.joblib",
+        MODELS_DIR / "multiclass_smote_refined_confusion_matrices.joblib",
     )
-    print(f"Saved confusion matrices to {MODELS_DIR}/multiclass_smote_confusion_matrices.joblib")
+    print(f"Saved confusion matrices to {MODELS_DIR}/multiclass_smote_refined_confusion_matrices.joblib")
 
-    print("\n--- Mean per-class metrics across folds (with resampling) ---")
+    print("\n--- Mean per-class metrics across folds (with refined resampling) ---")
     print(results_df.groupby(["model", "class_name"])[["precision", "recall", "f1"]].mean().round(3))
 
     return results_df, confusion_matrices, class_labels

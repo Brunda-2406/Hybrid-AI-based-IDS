@@ -39,17 +39,22 @@ ALL_RAW_FILES = [
 PROCESSED_FILE = PROCESSED_DATA_DIR / "dataset.parquet"
 PROCESSED_MULTICLASS_FILE = PROCESSED_DATA_DIR / "dataset_multiclass.parquet"
 
+# --- ML settings ---------------------------------------------------------
+RANDOM_SEED = 42
+TEST_SIZE = 0.2
+TARGET_COLUMN = "Label"
+
 # --- Label -> category mapping (multi-class) -------------------------------
 # CIC-IDS2017 raw labels are NOT clean category names — e.g. Wednesday's
 # file alone contains 'DoS Hulk', 'DoS GoldenEye', 'DoS slowloris',
 # 'DoS Slowhttptest', 'Heartbleed' as distinct strings, and the web attack
 # file uses an en-dash ('Web Attack – Brute Force') that frequently gets
-# mangled by encoding issues in these CSVs (shows up as '�' or similar).
+# mangled by encoding issues in these CSVs (shows up as garbled characters).
 #
 # Rather than matching exact strings (fragile against encoding corruption),
 # match on lowercase substrings in priority order. Order matters: more
-# specific checks (ddos) must come before more general ones (dos) or
-# DDoS rows would get caught by the generic "dos" check first.
+# specific checks (web attack) must come before more general ones
+# (brute force / dos) or rows would get caught by the wrong category.
 CATEGORY_KEYWORDS = [
     ("ddos", "DDoS"),
     ("portscan", "PortScan"),
@@ -71,11 +76,13 @@ CATEGORY_LABELS = [
     "DoS", "Infiltration", "PortScan", "Web Attack",
 ]
 
-# --- ML settings ---------------------------------------------------------
-RANDOM_SEED = 42
-TEST_SIZE = 0.2
-TARGET_COLUMN = "Label"
-
-# CIC-IDS2017 CSVs are notorious for inconsistent column name whitespace
-# (e.g. " Label" with a leading space). preprocess.py strips this, but
-# keep this constant as the canonical name to reference everywhere else.
+# --- Phase 2a resampling refinement ---------------------------------------
+# Evidence from the before/after SMOTE comparison (see
+# docs/phase2a_results_log.md): Botnet's recall was already ~0.99 WITHOUT
+# any oversampling (capped-majority-only baseline), while oversampling it
+# made precision worse in both models (RF: 0.361 -> 0.273, XGBoost:
+# 0.584 -> 0.440) for essentially zero recall gain (delta ~0.000).
+# Infiltration, by contrast, genuinely benefited from oversampling on both
+# recall and precision. So Botnet is excluded from oversampling going
+# forward — this is an evidence-driven refinement, not a default guess.
+NO_OVERSAMPLE_CLASSES = [1]  # 1 = Botnet, per CATEGORY_LABELS above

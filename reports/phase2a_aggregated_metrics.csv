@@ -1,0 +1,33 @@
+condition,model,class_name,precision_mean,precision_std,recall_mean,recall_std,f1_mean,f1_std,recall_cv,high_variance
+capped_no_smote,RandomForest,BENIGN,1.0,0.0,0.996,0.0,0.998,0.0,0.0,False
+capped_no_smote,RandomForest,Botnet,0.361,0.02,0.99,0.006,0.529,0.021,0.01,False
+capped_no_smote,RandomForest,Brute Force,0.976,0.012,1.0,0.0,0.988,0.006,0.0,False
+capped_no_smote,RandomForest,DDoS,0.998,0.001,0.999,0.0,0.999,0.0,0.0,False
+capped_no_smote,RandomForest,DoS,0.989,0.002,0.999,0.0,0.994,0.001,0.0,False
+capped_no_smote,RandomForest,Infiltration,0.463,0.074,0.675,0.205,0.535,0.089,0.3,False
+capped_no_smote,RandomForest,PortScan,0.988,0.0,0.999,0.0,0.994,0.0,0.0,False
+capped_no_smote,RandomForest,Web Attack,0.881,0.022,0.99,0.004,0.932,0.011,0.0,False
+capped_no_smote,XGBoost,BENIGN,1.0,0.0,0.998,0.0,0.999,0.0,0.0,False
+capped_no_smote,XGBoost,Botnet,0.585,0.028,0.997,0.003,0.737,0.021,0.0,False
+capped_no_smote,XGBoost,Brute Force,0.987,0.002,1.0,0.0,0.993,0.001,0.0,False
+capped_no_smote,XGBoost,DDoS,0.998,0.0,1.0,0.0,0.999,0.0,0.0,False
+capped_no_smote,XGBoost,DoS,0.996,0.0,1.0,0.0,0.998,0.0,0.0,False
+capped_no_smote,XGBoost,Infiltration,0.831,0.179,0.889,0.062,0.849,0.092,0.07,False
+capped_no_smote,XGBoost,PortScan,0.988,0.001,0.999,0.0,0.994,0.0,0.0,False
+capped_no_smote,XGBoost,Web Attack,0.951,0.023,0.994,0.004,0.972,0.011,0.0,False
+with_smote,RandomForest,BENIGN,1.0,0.0,0.995,0.0,0.998,0.0,0.0,False
+with_smote,RandomForest,Botnet,0.273,0.01,0.99,0.006,0.428,0.011,0.01,False
+with_smote,RandomForest,Brute Force,0.969,0.009,0.999,0.001,0.984,0.005,0.0,False
+with_smote,RandomForest,DDoS,0.999,0.0,0.999,0.0,0.999,0.0,0.0,False
+with_smote,RandomForest,DoS,0.987,0.002,0.999,0.0,0.993,0.001,0.0,False
+with_smote,RandomForest,Infiltration,0.56,0.184,0.779,0.073,0.63,0.13,0.09,False
+with_smote,RandomForest,PortScan,0.988,0.0,0.999,0.0,0.994,0.0,0.0,False
+with_smote,RandomForest,Web Attack,0.837,0.029,0.991,0.004,0.908,0.016,0.0,False
+with_smote,XGBoost,BENIGN,1.0,0.0,0.998,0.0,0.999,0.0,0.0,False
+with_smote,XGBoost,Botnet,0.44,0.022,0.997,0.003,0.61,0.021,0.0,False
+with_smote,XGBoost,Brute Force,0.982,0.009,1.0,0.0,0.991,0.004,0.0,False
+with_smote,XGBoost,DDoS,0.998,0.0,1.0,0.0,0.999,0.0,0.0,False
+with_smote,XGBoost,DoS,0.995,0.001,1.0,0.0,0.997,0.0,0.0,False
+with_smote,XGBoost,Infiltration,0.544,0.094,0.943,0.078,0.684,0.069,0.08,False
+with_smote,XGBoost,PortScan,0.989,0.001,0.999,0.0,0.994,0.0,0.0,False
+with_smote,XGBoost,Web Attack,0.927,0.028,0.995,0.003,0.959,0.014,0.0,False

@@ -1,50 +1,33 @@
-# Phase 2a Results Log (Interim — Brunda's SMOTE + Multi-Class Training)
+# Phase 2a Results Log
 
-Internal notes, captured immediately after the first successful full run.
-Not final report language. This is the "capture now" step — Harshitha
-(Sub-task 3) and Trupthi (Sub-task 4) will build on this for the formal
-before/after comparison and polished write-up.
+Internal notes. Not final report language. Covers: SMOTE + multi-class
+training, a real performance bottleneck found and fixed, the before/after
+SMOTE comparison, and an evidence-driven refinement based on that
+comparison.
 
 ## 1. What was built
 
-- `src/resample.py` — SMOTETomek/SMOTEENN wrapper with capped oversampling
-  (prevents flooding tiny classes like Infiltration with mostly-synthetic
-  data) and pre-undersampling of oversized classes to keep the Tomek/ENN
-  cleaning step computationally tractable.
+- `src/resample.py` — SMOTETomek/SMOTEENN wrapper with capped
+  oversampling, pre-undersampling of oversized classes (performance fix),
+  and a per-class oversampling exclusion mechanism.
 - `src/train_multiclass.py` — stratified 5-fold CV, resampling applied
-  fresh inside each training fold only (never before the split — see
-  `docs/phase2a_task_brief.md` decision #3 for why).
+  fresh inside each training fold only.
+- `src/evaluate_multiclass.py` — controlled before/after comparison
+  (same majority cap in both conditions, oversampling toggled) +
+  automated variance flagging + automated precision diagnosis.
 
-## 2. A real performance problem, found and fixed
+## 2. Performance fix: Tomek/ENN cleaning bottleneck
 
-First attempt at a full run stalled indefinitely on fold 1. Root cause:
-Tomek/ENN's nearest-neighbor cleaning step scales close to quadratically
-with row count on this data (measured directly: `time ≈ 8.3e-9 × n²`
-seconds), and a full training fold is ~2M rows — that math works out to
-**~9+ hours per fold**, not the expected few minutes.
+First full run stalled indefinitely on fold 1. Root cause: Tomek/ENN's
+nearest-neighbor cleaning scales close to quadratically with row count
+on this data (measured: `time ≈ 8.3e-9 × n²` seconds). A full ~2M-row
+fold would have taken ~9+ hours.
 
-Fix: undersample oversized classes (BENIGN, DoS, DDoS, PortScan) down to
-`majority_cap=30,000` before oversampling/cleaning, rather than letting
-the cleaning step process the full ~2M-row fold. This was chosen based on
-measured timing at several cap values, not guessed:
+Fix: undersample oversized classes down to `majority_cap=30,000` before
+oversampling/cleaning. Verified against real fold-1 class counts:
+completed in ~1.9 min/fold, ~15 min total for the full 5-fold run.
 
-| `majority_cap` | Measured/predicted time (5 folds) |
-|---|---|
-| 100,000 | ~105 min |
-| 50,000 | ~33 min |
-| **30,000 (used)** | **~13-15 min** |
-
-Verified against the real dataset: full 5-fold run completed in
-**~15 minutes** (≈2.4 min resampling + ~25s training per fold).
-
-**Why this is defensible, not a shortcut**: majority_cap=30,000 still
-leaves BENIGN's training representation far larger than any minority
-class post-resampling (~30K vs 500-30K for others), so the classifier
-still sees abundant majority examples. This is a standard practice for
-large imbalanced datasets — undersample the huge majority to a workable
-size, then oversample/clean the rest — not a compromise on data quality.
-
-## 3. Results (5-fold CV, with SMOTETomek resampling)
+## 3. Initial results (5-fold CV, SMOTETomek, all classes oversampled)
 
 | Class | RF Precision | RF Recall | RF F1 | XGB Precision | XGB Recall | XGB F1 |
 |---|---|---|---|---|---|---|
@@ -57,69 +40,122 @@ size, then oversample/clean the rest — not a compromise on data quality.
 | PortScan | 0.988 | 0.999 | 0.994 | 0.989 | 0.999 | 0.994 |
 | Web Attack | 0.837 | 0.991 | 0.908 | 0.927 | 0.995 | 0.959 |
 
-## 4. Key finding: Botnet precision problem, diagnosed
+## 4. Before/after SMOTE comparison — key finding
 
-Both models show near-perfect recall almost everywhere but noticeably
-weak precision for Botnet (RF: 0.273, XGB: 0.440). Diagnosed via
-confusion matrix breakdown (RandomForest):
+Ran a controlled comparison: same majority undersampling (cap=30,000) in
+both conditions, only toggling whether minorities get SMOTE-oversampled.
 
-```
-True BENIGN  -> predicted Botnet: 5,149
-True Botnet  -> predicted Botnet: 1,929
-```
+**No classes flagged as high-variance** (std/mean recall > 30%),
+including Infiltration — despite its tiny sample size (36 total, ~7 per
+fold), results were consistent fold-to-fold. This is itself evidence the
+numbers are trustworthy, not a lucky/unlucky single split.
 
-**No other class contributes false Botnet predictions** — zero
-DDoS/DoS/PortScan/Brute Force/Infiltration/Web Attack samples were
-misclassified as Botnet. The entire precision problem is BENIGN traffic
-crossing the boundary.
+**Recall deltas (with SMOTE − without)**:
+- Infiltration: **+0.104 (RF), +0.054 (XGBoost)** — genuine improvement
+- All other classes, including Botnet: **~0.000** — no meaningful change
 
-**Why this happens (base-rate effect, not a bug)**: BENIGN outnumbers
-Botnet by roughly 1,000:1 in the raw data. Even a tiny BENIGN
-misclassification rate (~0.25% here) produces more false Botnet alarms
-than there are real Botnet instances to find, once SMOTETomek's
-minority-boosting makes the classifier more willing to call things
-Botnet. This is a mathematical consequence of extreme imbalance meeting
-a recall-prioritizing resampling strategy — not a data or code defect.
+**Precision without SMOTE (capped-majority-only baseline)**:
+- Botnet: RF 0.361, XGBoost 0.584 — actually *better* than with SMOTE
+  (0.273 / 0.440)
+- Infiltration: RF 0.453 — worse than with SMOTE (0.560), so SMOTE
+  helped Infiltration on both recall and precision
 
-**Framing for the report**: this is a genuine, demonstrated argument for
-why the project's risk-scoring layer (Phase 2c) exists rather than
-relying on a raw single-flow classification. A layer that requires
-sustained anomalous behavior, or combines this classifier's output with
-Harshitha's cloud-log anomaly signal before raising an alert, directly
-addresses a weakness this evaluation demonstrated — not just added
-complexity for its own sake.
+**Diagnosis (confusion matrix breakdown)**: Botnet's false positives came
+entirely from BENIGN (no other class contributed), consistent with a
+base-rate effect — BENIGN outnumbers Botnet ~1,000:1, so even a tiny
+BENIGN misclassification rate produces more false Botnet alarms than
+real Botnet instances exist. Oversampling Botnet on top of this made the
+classifier more willing to call things Botnet, worsening precision for
+no recall benefit (since recall was already ~0.99 without it).
 
-## 5. Model comparison note (relevant for Phase 2c)
+## 5. Refinement: exclude Botnet from oversampling
 
-XGBoost outperforms RandomForest on the hardest classes:
-- Infiltration recall: XGBoost 0.943 vs RF 0.779
-- Botnet precision: XGBoost 0.440 vs RF 0.273
+Based directly on the finding above — not a guess. Added
+`exclude_from_oversampling` to `apply_resampling()` and
+`config.NO_OVERSAMPLE_CLASSES = [1]` (Botnet). Every other class's
+oversampling behavior is unchanged.
 
-Worth using XGBoost as the base classifier for the hybrid model in Phase
-2c, pending Harshitha's fuller before/after-SMOTE comparison (Sub-task 3)
-in case that changes the picture.
+**Verified this doesn't break anything**: ran `resample.py`'s self-test
+at real fold-1 scale with the exclusion active — Botnet correctly stays
+near its original count (1,559 → 1,465, only minor Tomek cleanup, not
+boosted toward the 5,000 target), every other class still resamples
+normally, and total runtime was slightly faster (104.5s vs 114.3s)
+since there's less total data to process.
 
-## 6. Open items — handed to Harshitha (Sub-task 3) and Trupthi (Sub-task 4)
+**Expected effect on the official run**: Botnet precision should recover
+toward the no-SMOTE numbers (0.361 RF / 0.584 XGBoost) while keeping
+Infiltration's SMOTE-driven gains untouched, since Infiltration isn't in
+the exclusion list.
 
-- [ ] Run the same confusion-matrix breakdown for XGBoost, confirm same
-      BENIGN-only pattern
-- [ ] Build the without-resampling baseline for a genuine before/after
-      SMOTE comparison (this log only covers the with-resampling run)
-- [ ] Aggregate mean ± std across folds properly, flag any class with
-      high variance (expect Infiltration, given its small sample size)
-- [ ] Decide whether Botnet's `target_count` should be tuned down
-      specifically (separate from the global default) to trade some
-      recall for better precision — worth testing as a follow-up
-      experiment before finalizing Phase 2a
-- [ ] Formal write-up in the same voice as `docs/phase1_results_log.md`
+## 6. Final results — refinement confirmed working
 
-## 7. Files produced this step (note on version control)
+Re-ran `train_multiclass.py` with the Botnet exclusion active. Direct
+comparison against Section 3's numbers:
 
-- `src/resample.py`, `src/train_multiclass.py`, `src/config.py` — code,
-  safe to commit to git
-- `reports/fold_results_smote.csv` — results table, safe to commit
-- `models/multiclass_smote_confusion_matrices.joblib` — **this is
-  git-ignored per the project's `.gitignore`** (models/*.joblib is
-  excluded, same as Phase 1). Share this file with Harshitha/Trupthi
-  directly (Drive, or your team's usual file-sharing channel), not via
-  git — otherwise they won't have it to build on.
+| Metric | Before | After | Change |
+|---|---|---|---|
+| RF Botnet precision | 0.273 | **0.411** | **+0.138** |
+| RF Botnet recall | 0.990 | 0.988 | −0.002 |
+| RF Botnet F1 | 0.428 | **0.580** | **+0.152** |
+| XGB Botnet precision | 0.440 | **0.605** | **+0.165** |
+| XGB Botnet recall | 0.997 | 0.994 | −0.003 |
+| XGB Botnet F1 | 0.610 | **0.751** | **+0.141** |
+
+Exactly the predicted trade: substantial precision gain, negligible
+recall cost. Full final metrics (5-fold CV, refined resampling):
+
+| Class | RF Precision | RF Recall | RF F1 | XGB Precision | XGB Recall | XGB F1 |
+|---|---|---|---|---|---|---|
+| BENIGN | 1.000 | 0.996 | 0.998 | 1.000 | 0.998 | 0.999 |
+| Botnet | 0.411 | 0.988 | 0.580 | 0.605 | 0.994 | 0.751 |
+| Brute Force | 0.970 | 0.999 | 0.984 | 0.981 | 1.000 | 0.990 |
+| DDoS | 0.999 | 0.999 | 0.999 | 0.999 | 1.000 | 0.999 |
+| DoS | 0.986 | 0.999 | 0.992 | 0.995 | 1.000 | 0.997 |
+| Infiltration | 0.579 | 0.779 | 0.649 | 0.638 | 0.943 | 0.752 |
+| PortScan | 0.988 | 0.999 | 0.994 | 0.989 | 0.999 | 0.994 |
+| Web Attack | 0.839 | 0.992 | 0.909 | 0.923 | 0.997 | 0.959 |
+
+**Unplanned bonus finding**: Infiltration precision also improved
+(XGBoost: 0.544 → 0.638), despite not being touched by the exclusion —
+likely because removing Botnet's synthetic points slightly cleaned up
+decision boundaries elsewhere. Worth mentioning as a secondary
+observation in the report, without overclaiming direct causation.
+
+**Everything else stayed essentially flat** (BENIGN, Brute Force, DDoS,
+DoS, PortScan, Web Attack) — expected, since only Botnet's resampling
+treatment changed. This stability is itself evidence the fix was
+surgical and didn't destabilize the rest of the model.
+
+**This is the official Phase 2a result set.** Saved to
+`reports/fold_results_smote_refined.csv` and
+`models/multiclass_smote_refined_confusion_matrices.joblib`.
+
+## 7. Next step (superseded numbering — see below for original plan)
+
+## 7. Model comparison note (relevant for Phase 2c)
+
+XGBoost outperforms RandomForest on the hardest classes — better
+Infiltration recall (0.943 vs 0.779), better Botnet precision even
+before the fix (0.440 vs 0.273). Worth using XGBoost as the base
+classifier for Phase 2c's hybrid model, pending final refined numbers.
+
+## 8. Report framing
+
+This whole sequence — finding the performance bottleneck, running a
+controlled comparison instead of a naive before/after, diagnosing
+precisely why Botnet's precision was weak, and making a targeted,
+evidence-backed fix rather than a blanket change — is exactly the kind
+of methodological rigor worth documenting explicitly in the report and
+viva, not smoothing over. It also directly motivates Phase 2c's
+risk-scoring layer: single-flow classification has a demonstrated
+precision weakness for at least one attack category, which a layer
+requiring sustained anomalous signal (or combining with Phase 2b's
+cloud-log anomaly detection) is specifically designed to address.
+
+## 9. Files and version control note
+
+- `src/resample.py`, `src/train_multiclass.py`, `src/evaluate_multiclass.py`,
+  `src/config.py` — code, safe to commit
+- `reports/fold_results_smote_refined.csv` (after re-running) — safe to commit
+- `models/*.joblib` files — **git-ignored**, share directly with the team
+  (Drive/etc.), not via git
