@@ -76,7 +76,12 @@ CATEGORY_LABELS = [
     "DoS", "Infiltration", "PortScan", "Web Attack",
 ]
 
-# --- Phase 2a resampling refinement ---------------------------------------
+# --- Phase 2b: cloud log simulation ---------------------------------------
+CLOUD_LOGS_FILE = PROCESSED_DATA_DIR / "cloud_logs_simulated.parquet"
+CLOUD_LOG_N_USERS = 300
+CLOUD_LOG_N_DAYS = 60
+CLOUD_LOG_ANOMALY_RATE = 0.01  # fraction of user-days with an injected anomaly
+
 # Evidence from the before/after SMOTE comparison (see
 # docs/phase2a_results_log.md): Botnet's recall was already ~0.99 WITHOUT
 # any oversampling (capped-majority-only baseline), while oversampling it
