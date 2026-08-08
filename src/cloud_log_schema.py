@@ -41,6 +41,15 @@ class AnomalyType(str, Enum):
 
 ROLES = ["developer", "analyst", "admin", "support", "contractor"]
 
+# Fixed, exhaustive list — NOT derived from any data sample. This matters:
+# normal events only ever have outcome="success" (only anomalous logins
+# produce "failure"), so if this were inferred from a training set of
+# normal-only data, "failure" would never be learned as a possible
+# category and would silently vanish from the feature space entirely —
+# dropping the single most diagnostic signal for credential-compromise
+# detection before the model ever sees it.
+OUTCOMES = ["success", "failure"]
+
 # Regions used to simulate "impossible travel" for credential compromise —
 # a login from a region far from the user's normal one, arriving too soon
 # after their last login to be physically plausible, is a classic signal.

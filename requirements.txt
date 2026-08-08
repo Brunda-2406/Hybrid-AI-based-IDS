@@ -22,5 +22,5 @@ joblib>=1.3.0
 jupyter>=1.0.0
 
 # Optional — only if you go the deep-learning route (CNN-LSTM / Autoencoder)
-# tensorflow>=2.15.0
-# torch>=2.1.0
+tensorflow>=2.15.0
+torch>=2.1.0
