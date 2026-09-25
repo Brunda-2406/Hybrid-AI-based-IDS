@@ -1,17 +1,17 @@
 model,class_name,precision_mean_capped_no_smote,precision_mean_with_smote,recall_mean_capped_no_smote,recall_mean_with_smote,recall_std_capped_no_smote,recall_std_with_smote,recall_delta
-RandomForest,BENIGN,1.0,1.0,0.996,0.995,0.0,0.0,-0.001
-RandomForest,Botnet,0.361,0.273,0.99,0.99,0.006,0.006,0.0
-RandomForest,Brute Force,0.976,0.969,1.0,0.999,0.0,0.001,-0.001
-RandomForest,DDoS,0.998,0.999,0.999,0.999,0.0,0.0,0.0
-RandomForest,DoS,0.989,0.987,0.999,0.999,0.0,0.0,0.0
+RandomForest,BENIGN,1,1,0.996,0.995,0,0,-0.001
+RandomForest,Botnet,0.361,0.273,0.99,0.99,0.006,0.006,0
+RandomForest,Brute Force,0.976,0.969,1,0.999,0,0.001,-0.001
+RandomForest,DDoS,0.998,0.999,0.999,0.999,0,0,0
+RandomForest,DoS,0.989,0.987,0.999,0.999,0,0,0
 RandomForest,Infiltration,0.463,0.56,0.675,0.779,0.205,0.073,0.104
-RandomForest,PortScan,0.988,0.988,0.999,0.999,0.0,0.0,0.0
+RandomForest,PortScan,0.988,0.988,0.999,0.999,0,0,0
 RandomForest,Web Attack,0.881,0.837,0.99,0.991,0.004,0.004,0.001
-XGBoost,BENIGN,1.0,1.0,0.998,0.998,0.0,0.0,0.0
-XGBoost,Botnet,0.585,0.44,0.997,0.997,0.003,0.003,0.0
-XGBoost,Brute Force,0.987,0.982,1.0,1.0,0.0,0.0,0.0
-XGBoost,DDoS,0.998,0.998,1.0,1.0,0.0,0.0,0.0
-XGBoost,DoS,0.996,0.995,1.0,1.0,0.0,0.0,0.0
+XGBoost,BENIGN,1,1,0.998,0.998,0,0,0
+XGBoost,Botnet,0.585,0.44,0.997,0.997,0.003,0.003,0
+XGBoost,Brute Force,0.987,0.982,1,1,0,0,0
+XGBoost,DDoS,0.998,0.998,1,1,0,0,0
+XGBoost,DoS,0.996,0.995,1,1,0,0,0
 XGBoost,Infiltration,0.831,0.544,0.889,0.943,0.062,0.078,0.054
-XGBoost,PortScan,0.988,0.989,0.999,0.999,0.0,0.0,0.0
+XGBoost,PortScan,0.988,0.989,0.999,0.999,0,0,0
 XGBoost,Web Attack,0.951,0.927,0.994,0.995,0.004,0.003,0.001

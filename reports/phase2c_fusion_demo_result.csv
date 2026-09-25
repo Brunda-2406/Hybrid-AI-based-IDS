@@ -1,0 +1,2 @@
+network_score,network_severity,log_score,log_severity,fused_score,fused_severity,escalated
+68.8,High,46.4,Medium,83.8,Critical,True

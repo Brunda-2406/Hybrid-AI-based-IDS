@@ -1,11 +1,11 @@
 threshold_type,anomaly_type,precision_mean,precision_std,recall_mean,recall_std,f1_mean,f1_std
 global,ALL (binary),0.279,0.004,0.992,0.005,0.436,0.005
 global,credential_compromise,0.052,0.001,0.944,0.034,0.098,0.003
-global,data_exfiltration,0.165,0.003,1.0,0.0,0.283,0.005
-global,privilege_escalation,0.014,0.0,1.0,0.0,0.028,0.001
-global,resource_abuse,0.108,0.002,1.0,0.0,0.195,0.003
+global,data_exfiltration,0.165,0.003,1,0,0.283,0.005
+global,privilege_escalation,0.014,0,1,0,0.028,0.001
+global,resource_abuse,0.108,0.002,1,0,0.195,0.003
 per_event_type,ALL (binary),0.274,0.021,0.992,0.005,0.429,0.026
 per_event_type,credential_compromise,0.051,0.006,0.944,0.034,0.096,0.011
-per_event_type,data_exfiltration,0.161,0.013,1.0,0.0,0.278,0.02
-per_event_type,privilege_escalation,0.014,0.001,1.0,0.0,0.027,0.003
-per_event_type,resource_abuse,0.106,0.009,1.0,0.0,0.191,0.015
+per_event_type,data_exfiltration,0.161,0.013,1,0,0.278,0.02
+per_event_type,privilege_escalation,0.014,0.001,1,0,0.027,0.003
+per_event_type,resource_abuse,0.106,0.009,1,0,0.191,0.015

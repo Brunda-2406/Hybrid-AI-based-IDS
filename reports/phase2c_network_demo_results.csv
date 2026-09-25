@@ -1,0 +1,9 @@
+true_class,predicted_class,correct,confidence,risk_score,severity,borderline
+BENIGN,BENIGN,True,1.0,0.0,Low,False
+Botnet,Botnet,True,0.999,80.0,Critical,False
+Brute Force,Brute Force,True,1.0,50.0,High,True
+DDoS,DDoS,True,1.0,70.0,High,False
+DoS,DoS,True,0.999,65.0,High,False
+Infiltration,Infiltration,True,0.999,89.9,Critical,False
+PortScan,PortScan,True,1.0,30.0,Medium,False
+Web Attack,Web Attack,True,1.0,60.0,High,False

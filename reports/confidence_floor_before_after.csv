@@ -1,0 +1,7 @@
+category,confidence,score_before_fix,tier_before_fix,score_after_fix,tier_after_fix
+Infiltration,0.95,85.5,Critical,87.8,Critical
+Infiltration,0.7,63.0,High,76.5,Critical
+Infiltration,0.55,49.5,Medium,69.8,High
+Infiltration,0.4,36.0,Medium,63.0,High
+Botnet,0.55,44.0,Medium,62.0,High
+PortScan,0.95,28.5,Medium,29.2,Medium

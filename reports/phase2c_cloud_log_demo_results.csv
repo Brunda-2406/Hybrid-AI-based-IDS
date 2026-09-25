@@ -1,0 +1,6 @@
+event_type,true_type,inferred_type,inference_correct,reconstruction_error,threshold,flagged,risk_score,severity,borderline
+login,credential_compromise,credential_compromise,True,0.29,0.106,True,65.30000305175781,High,False
+file_access,data_exfiltration,data_exfiltration,True,160.214,0.106,True,95.0,Critical,False
+admin_action,privilege_escalation,privilege_escalation,True,1.49,0.106,True,90.0,Critical,False
+vm_create,resource_abuse,resource_abuse,True,235.508,0.106,True,55.0,High,False
+api_call,normal,,,0.0,0.106,False,0.0,Low,False
