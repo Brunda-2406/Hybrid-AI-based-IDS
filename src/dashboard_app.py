@@ -176,6 +176,19 @@ if page == "Live Monitor":
     render_attack_path("")
     render_priority_panel()
 
+    if st.button("🧹 Clear session history (start fresh for a demo)"):
+        # Non-destructive: set the read position to the CURRENT end of the
+        # feed file (rather than 0, which would re-read every old event
+        # from earlier test runs) and wipe only the in-memory display
+        # history. Nothing in live_feed.jsonl is deleted.
+        _, current_total = dd.read_live_feed_events(0)
+        st.session_state.live_monitor_last_count = current_total
+        st.session_state.live_monitor_log = []
+        st.session_state.live_monitor_score_history = []
+        heartbeat_placeholder.empty()
+        render_priority_panel()
+        st.success("Session history cleared. Only events received from now on will appear.")
+
     if st.button("▶ Start Monitoring", type="primary"):
         if not (availability["network_model"] or availability["autoencoder"]):
             st.error("No trained models found — run train_final_model.py and/or train_anomaly_detector.py first.")

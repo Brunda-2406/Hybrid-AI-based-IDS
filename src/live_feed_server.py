@@ -38,9 +38,27 @@ _write_lock = threading.Lock()
 
 
 class IngestHandler(BaseHTTPRequestHandler):
+    def _cors_headers(self):
+        # Needed so a browser page (e.g. the phone remote control page,
+        # opened from a file:// URL or a different origin) is allowed to
+        # POST here at all — without these, the browser blocks the
+        # request before it ever reaches this server, silently.
+        self.send_header("Access-Control-Allow-Origin", "*")
+        self.send_header("Access-Control-Allow-Methods", "POST, GET, OPTIONS")
+        self.send_header("Access-Control-Allow-Headers", "Content-Type")
+
+    def do_OPTIONS(self):
+        # Browsers send this "preflight" request automatically before a
+        # cross-origin POST with a JSON body — must answer it correctly
+        # or the browser never sends the actual POST.
+        self.send_response(204)
+        self._cors_headers()
+        self.end_headers()
+
     def do_POST(self):
         if self.path != "/ingest":
             self.send_response(404)
+            self._cors_headers()
             self.end_headers()
             return
 
@@ -50,6 +68,7 @@ class IngestHandler(BaseHTTPRequestHandler):
             event = json.loads(body)
         except (ValueError, json.JSONDecodeError) as e:
             self.send_response(400)
+            self._cors_headers()
             self.end_headers()
             self.wfile.write(f"Invalid request: {e}".encode())
             return
@@ -66,6 +85,7 @@ class IngestHandler(BaseHTTPRequestHandler):
               f"{event.get('true_label', '?')}")
 
         self.send_response(200)
+        self._cors_headers()
         self.send_header("Content-Type", "application/json")
         self.end_headers()
         self.wfile.write(json.dumps({"status": "ok"}).encode())
@@ -73,10 +93,30 @@ class IngestHandler(BaseHTTPRequestHandler):
     def do_GET(self):
         if self.path == "/health":
             self.send_response(200)
+            self._cors_headers()
             self.end_headers()
             self.wfile.write(b"OK")
+        elif self.path == "/remote":
+            # Serve the phone remote-control page directly from this
+            # machine, so a phone only needs to open
+            # http://<this-machine-ip>:8765/remote — no file transfer,
+            # and no cross-origin issues since the page and the /ingest
+            # endpoint share the same origin.
+            page = Path(__file__).resolve().parent / "remote_control.html"
+            if page.exists():
+                body = page.read_bytes()
+                self.send_response(200)
+                self.send_header("Content-Type", "text/html; charset=utf-8")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+            else:
+                self.send_response(404)
+                self.end_headers()
+                self.wfile.write(b"remote_control.html not found - run generate_remote_control.py first.")
         else:
             self.send_response(404)
+            self._cors_headers()
             self.end_headers()
 
     def log_message(self, format, *args):
