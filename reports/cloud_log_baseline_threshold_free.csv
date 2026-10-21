@@ -1,0 +1,6 @@
+method,average_precision,roc_auc
+iforest,0.06,0.962
+ocsvm,0.955,0.999
+pca,0.851,0.969
+zscore,0.826,0.989
+"autoencoder (saved model, 1 run)",0.959,1.0

@@ -1,0 +1,15 @@
+scenario,is_attack,n,flagged_rate,mean_error,mean_risk
+attack_credential_failed_login,True,50,1.0,0.244,57.7
+attack_credential_success_after,True,50,1.0,0.187,48.3
+attack_exfil_huge_download,True,50,1.0,108.276,95.0
+attack_priv_esc_nonprivileged_admin,True,150,1.0,1.732,90.0
+attack_resource_abuse_25_vms,True,50,1.0,329.937,55.0
+probe_brute_force_home_daytime,True,50,1.0,0.171,45.6
+probe_download_5x,True,50,1.0,2.239,95.0
+probe_single_failed_login_foreign_odd,True,50,1.0,0.244,57.7
+normal_admin_panel_by_admin,False,50,1.0,0.185,61.7
+normal_login,False,250,0.0,0.018,0.0
+normal_small_download,False,200,0.0,0.003,0.0
+normal_vm_launch_by_admin,False,50,0.0,0.052,0.0
+probe_medium_download_2x,False,50,1.0,0.126,51.9
+probe_nonadmin_vm_launch_1,False,50,1.0,4.672,55.0

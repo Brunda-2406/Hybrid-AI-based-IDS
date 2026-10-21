@@ -114,6 +114,21 @@ class IngestHandler(BaseHTTPRequestHandler):
                 self.send_response(404)
                 self.end_headers()
                 self.wfile.write(b"remote_control.html not found - run generate_remote_control.py first.")
+        elif self.path == "/console":
+            # Mock cloud console (generate_console.py) — a page you operate
+            # by hand; every action POSTs one cloud_log event to /ingest.
+            page = Path(__file__).resolve().parent / "console.html"
+            if page.exists():
+                body = page.read_bytes()
+                self.send_response(200)
+                self.send_header("Content-Type", "text/html; charset=utf-8")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+            else:
+                self.send_response(404)
+                self.end_headers()
+                self.wfile.write(b"console.html not found - run generate_console.py first.")
         else:
             self.send_response(404)
             self._cors_headers()

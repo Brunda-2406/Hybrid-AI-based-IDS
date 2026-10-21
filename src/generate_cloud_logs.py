@@ -263,6 +263,8 @@ def summarize(df: pd.DataFrame) -> None:
 def run():
     print(f"Generating logs for {CLOUD_LOG_N_USERS} users over {CLOUD_LOG_N_DAYS} days...")
     df = generate_logs()
+    print("\n--- Sample Log Row ---")
+    print(df.iloc[0].to_dict())
     summarize(df)
 
     df.to_parquet(CLOUD_LOGS_FILE, index=False)
